@@ -1,4 +1,4 @@
 {
-  "version": "6.2",
-  "notes": "Modo anti-caidas del hosting (Service Worker offline + espejo respaldo)."
+  "version": "6.3",
+  "notes": "Fase 1 auditoria: proteccion XSS, ajuste de stock atomico CAS sin sobrescritura ciega y cola offline de anulaciones."
 }
