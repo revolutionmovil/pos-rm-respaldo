@@ -14,7 +14,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>REVOLUTION MÓVIL - Suite POS Completa (Clon Exacto PuntoMax)</title>
-  <link rel="stylesheet" href="index.css?v=6.2">
+  <link rel="stylesheet" href="index.css?v=6.3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     /* Estilo de impresión optimizado para ticketeras térmicas (Ancho Fijo 300px para 80mm) */
@@ -140,9 +140,9 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=6.2').then(reg => {
+        navigator.serviceWorker.register('./sw.js?v=6.3').then(reg => {
           reg.update();
-          console.log('SW v6.2 activo', reg);
+          console.log('SW v6.3 activo', reg);
         }).catch(err => {
           console.log('Error al registrar Service Worker', err);
         });
@@ -2985,6 +2985,6 @@
 
   <div id="blank-print-trigger" style="display: none; position: absolute; left: 0; top: 0; width: 300px; height: 1px; background: white; color: white;"></div>
   <script src="supabase.js"></script>
-  <script src="app.js?v=6.2"></script>
+  <script src="app.js?v=6.3"></script>
 </body>
 </html>
