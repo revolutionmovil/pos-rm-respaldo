@@ -1,0 +1,4 @@
+{
+  "version": "6.2",
+  "notes": "Modo anti-caidas del hosting (Service Worker offline + espejo respaldo)."
+}
