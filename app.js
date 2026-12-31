@@ -13,8 +13,18 @@ try {
   console.error("Error al inicializar Supabase:", e);
 }
 
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // --- SISTEMA DE NOTIFICACIONES TIPO TOAST (ELIMINA EL NATIVO "ESTA PÁGINA DICE") ---
 function showCustomToast(msg) {
+  const safeMsg = String(msg ?? '');
   let toastContainer = document.getElementById('custom-toast-container');
   if (!toastContainer) {
     toastContainer = document.createElement('div');
@@ -27,10 +37,10 @@ function showCustomToast(msg) {
   toast.style.cssText = 'background: #1E293B; color: white; border-left: 6px solid #FF6600; padding: 18px 24px; border-radius: 14px; font-size: 16px; font-weight: bold; box-shadow: 0 15px 35px rgba(0,0,0,0.6); pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 320px; max-width: 480px; animation: slideInRight 0.3s ease; font-family: sans-serif;';
   
   let icon = '✔';
-  if (msg.includes('⚠️') || msg.includes('❌') || msg.includes('incorrecta') || msg.includes('vacío') || msg.includes('menor') || msg.includes('RESTRINGIDO')) {
+  if (safeMsg.includes('⚠️') || safeMsg.includes('❌') || safeMsg.includes('incorrecta') || safeMsg.includes('vacío') || safeMsg.includes('menor') || safeMsg.includes('RESTRINGIDO')) {
     toast.style.borderLeftColor = '#EF4444';
     icon = '⚠️';
-  } else if (msg.includes('✅') || msg.includes('éxito') || msg.includes('exitosamente')) {
+  } else if (safeMsg.includes('✅') || safeMsg.includes('éxito') || safeMsg.includes('exitosamente')) {
     toast.style.borderLeftColor = '#22C55E';
     icon = '✅';
   }
@@ -38,7 +48,7 @@ function showCustomToast(msg) {
   toast.innerHTML = `
     <div style="display: flex; align-items: center; gap: 14px;">
       <span style="font-size: 22px;">${icon}</span>
-      <span style="line-height: 1.4;">${msg}</span>
+      <span style="line-height: 1.4;">${escHtml(safeMsg).replace(/\n/g, '<br>')}</span>
     </div>
     <button onclick="this.parentElement.remove()" style="background: transparent; border: none; color: #94A3B8; font-size: 20px; cursor: pointer; padding: 0 4px; font-weight: bold;">✕</button>
   `;
@@ -299,7 +309,7 @@ async function syncBranchFolioCounter(localName) {
 // Ajuste atómico (CAS) de stock en Supabase para no sobrescribir cambios simultáneos desde celular u otra caja
 async function adjustCloudProductStock(prodId, deltaQty) {
   if (!supabaseClient || !prodId || prodId <= 0 || !deltaQty) return null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const { data: fresh, error: errGet } = await supabaseClient
         .from('productos')
@@ -323,14 +333,14 @@ async function adjustCloudProductStock(prodId, deltaQty) {
         }
         return newStock;
       }
+      await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
     } catch (e) {
       console.warn('⚠️ Reintentando ajuste atómico de stock:', e);
+      await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
     }
   }
-  const prod = productsDB.find(p => p.id === prodId);
-  const fallbackStock = prod ? Math.max(0, parseInt(prod.stock) || 0) : 0;
-  await supabaseClient.from('productos').update({ stock: fallbackStock }).eq('id', prodId);
-  return fallbackStock;
+  console.warn(`⚠️ No se pudo completar ajuste atómico CAS para producto #${prodId} (delta: ${deltaQty}). Se omite sobrescritura ciega.`);
+  return null;
 }
 
 async function initCloudSync() {
@@ -513,23 +523,23 @@ function applyCloudBranding() {
     const dateTimeText = document.getElementById('receipt-date-time') ? document.getElementById('receipt-date-time').textContent : `FECHA EMISIÓN: ${new Date().toLocaleString('es-CL')}`;
     const dirText = (typeof currentUserDireccion !== 'undefined' && currentUserDireccion) ? currentUserDireccion : "LOS ALAMOS LT 2 3057 ESQ R PEREZ OPAZO FERIA SANTIAGO, ALTO HOSPICIO";
     const telText = (typeof currentUserTelefono !== 'undefined' && currentUserTelefono) ? currentUserTelefono : "";
-    const telHtml = telText ? `<br>TEL: ${telText}` : "";
+    const telHtml = telText ? `<br>TEL: ${escHtml(telText)}` : "";
     
     fiscalHeader.innerHTML = `
       <div style="font-weight: bold; font-size: 13px; margin-bottom: 4px;">SOCIEDAD BARTOLO Y CORDOVA SPA</div>
       <div style="line-height: 1.4; font-size: 12px;">
         R.U.T. 77.424.543-K<br>
         GIRO: VENTA Y REPARACION DE CELULARES Y ACCESORIOS<br>
-        ${dirText}${telHtml}
+        ${escHtml(dirText)}${telHtml}
       </div>
-      <div id="receipt-date-time" style="margin-top: 10px; font-weight: bold;">${dateTimeText}</div>
+      <div id="receipt-date-time" style="margin-top: 10px; font-weight: bold;">${escHtml(dateTimeText)}</div>
     `;
   }
 
   const fiscalFooter = document.getElementById('receipt-fiscal-footer');
   if (fiscalFooter) {
     const footerText = systemCloudConfig.boleta_footer || "¡Gracias por su preferencia!\nVuelva pronto.";
-    fiscalFooter.innerHTML = footerText.replace(/\n/g, '<br>');
+    fiscalFooter.innerHTML = escHtml(footerText).replace(/\n/g, '<br>');
   }
 }
 
@@ -1573,7 +1583,7 @@ function renderTicket() {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td style="font-weight: bold; color: #002C53;">${item.name}</td>
+      <td style="font-weight: bold; color: #002C53;">${escHtml(item.name)}</td>
       <td style="text-align: center;">
         <span onclick="editCartItemQty(${item.id})" style="background: #E2E8F0; padding: 4px 10px; border-radius: 6px; font-weight: bold; cursor: pointer; border: 1px solid #94A3B8; color: #002C53; display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" title="Clic para modificar cantidad">${item.qty}</span>
       </td>
@@ -1833,7 +1843,7 @@ function finishSale(docType) {
     const itemTotal = Math.round(item.price * item.qty);
     subtotal += itemTotal;
     itemsSummary += `<div style="display: flex; justify-content: space-between; margin-bottom: 6px; align-items: flex-start;">
-      <div style="padding-right: 10px; flex: 1;">(${item.qty})  ${item.name.toUpperCase()}</div>
+      <div style="padding-right: 10px; flex: 1;">(${item.qty})  ${escHtml((item.name || '').toUpperCase())}</div>
       <div style="white-space: nowrap;">$${itemTotal.toLocaleString('es-CL')}</div>
     </div>`;
     
@@ -2039,11 +2049,11 @@ function renderInventory(filterQuery = '') {
     tr.style.cssText = "border-bottom: 2px solid #CBD5E1; height: 85px; font-size: 20px; transition: background 0.2s;";
     tr.innerHTML = `
       <td style="text-align: center; padding: 16px 4px;"><i class="fa-solid fa-bottle-water" style="color: #FF6600; font-size: 28px;"></i></td>
-      <td style="font-weight: 800; color: #1E1B4B; padding: 16px 8px; font-size: 20px;">${prod.code || 'ENV:. SYS::' + (210000 + prod.id)}</td>
-      <td style="text-align: center; padding: 16px 4px;"><button style="background: #E2E8F0; border: none; border-radius: 8px; padding: 10px 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2);" onclick="alert('Imprimiendo código de barras para: ' + '${prod.name}')"><i class="fa-solid fa-print" style="color: #1E1B4B; font-size: 22px;"></i></button></td>
-      <td style="padding: 16px 8px; color: #334155; font-size: 19px; font-weight: 600;">${(prod.group || 'NA').toUpperCase()}</td>
-      <td style="padding: 16px 8px; color: #334155; font-size: 19px; font-weight: 600;">${(prod.area || 'NUEVO').toUpperCase()}</td>
-      <td style="font-weight: 900; color: #002C53; padding: 16px 8px; font-size: 22px; letter-spacing: 0.5px;">${(prod.name || '').toUpperCase()}</td>
+      <td style="font-weight: 800; color: #1E1B4B; padding: 16px 8px; font-size: 20px;">${escHtml(prod.code || 'ENV:. SYS::' + (210000 + prod.id))}</td>
+      <td style="text-align: center; padding: 16px 4px;"><button data-prod-name="${escHtml(prod.name || '')}" style="background: #E2E8F0; border: none; border-radius: 8px; padding: 10px 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2);" onclick="alert('Imprimiendo código de barras para: ' + this.dataset.prodName)"><i class="fa-solid fa-print" style="color: #1E1B4B; font-size: 22px;"></i></button></td>
+      <td style="padding: 16px 8px; color: #334155; font-size: 19px; font-weight: 600;">${escHtml((prod.group || 'NA').toUpperCase())}</td>
+      <td style="padding: 16px 8px; color: #334155; font-size: 19px; font-weight: 600;">${escHtml((prod.area || 'NUEVO').toUpperCase())}</td>
+      <td style="font-weight: 900; color: #002C53; padding: 16px 8px; font-size: 22px; letter-spacing: 0.5px;">${escHtml((prod.name || '').toUpperCase())}</td>
       <td style="font-weight: 900; padding: 16px 8px; color: #1E1B4B; font-size: 22px;">$${prod.price.toLocaleString('es-CL')}</td>
       <td style="color: #64748B; padding: 16px 8px; font-size: 18px;">N/A</td>
       <td style="color: #64748B; padding: 16px 8px; font-size: 18px;">N/A</td>
@@ -2599,12 +2609,12 @@ function renderSalesHistory(skipCloudFetch = false) {
     const displayTotal = sale.originalTotal !== undefined ? sale.originalTotal : sale.total;
     tr.innerHTML = `
       <td style="padding: 16px 6px; text-align: center;"><input type="checkbox" style="width: 22px; height: 22px; cursor: pointer;" ${isAnulado ? 'disabled' : ''}></td>
-      <td style="padding: 16px 8px; font-weight: bold; color: #475569; font-size: 18px;">${displayDate}</td>
-      <td style="padding: 16px 8px; font-weight: bold; color: #334155; font-size: 18px;">${sale.user || 'Sheyla'}</td>
-      <td style="padding: 16px 8px; font-weight: bold; color: #0284C7; font-size: 18px;">${sale.doc || 'NOTA DE VENTA'} ${sale.folio ? '(' + sale.folio + ')' : ''}</td>
+      <td style="padding: 16px 8px; font-weight: bold; color: #475569; font-size: 18px;">${escHtml(displayDate)}</td>
+      <td style="padding: 16px 8px; font-weight: bold; color: #334155; font-size: 18px;">${escHtml(sale.user || 'Sheyla')}</td>
+      <td style="padding: 16px 8px; font-weight: bold; color: #0284C7; font-size: 18px;">${escHtml(sale.doc || 'NOTA DE VENTA')} ${sale.folio ? '(' + escHtml(sale.folio) + ')' : ''}</td>
       <td style="padding: 16px 8px; font-weight: 900; color: ${isAnulado ? '#DC2626' : '#0F172A'}; font-size: 20px;">$${displayTotal.toLocaleString('es-CL')}</td>
-      <td style="padding: 16px 8px; font-weight: bold; color: ${isAnulado ? '#DC2626' : '#0EA5E9'}; font-size: 18px;">${sale.status || 'EMITIDO'}</td>
-      <td style="padding: 16px 8px; font-weight: bold; color: #64748B; font-size: 18px;">${sale.pay || ''}</td>
+      <td style="padding: 16px 8px; font-weight: bold; color: ${isAnulado ? '#DC2626' : '#0EA5E9'}; font-size: 18px;">${escHtml(sale.status || 'EMITIDO')}</td>
+      <td style="padding: 16px 8px; font-weight: bold; color: #64748B; font-size: 18px;">${escHtml(sale.pay || '')}</td>
       <td style="padding: 16px 8px; text-align: right; white-space: nowrap;">
         <button onclick="printSaleCopy(${idx})" style="background: #1E1B4B; color: white; border: none; border-radius: 8px; padding: 10px 18px; font-size: 16px; font-weight: bold; cursor: pointer; margin-left: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"><i class="fa-solid fa-print"></i> Imprimir</button>
         ${isAnulado 
@@ -2640,12 +2650,12 @@ function printSaleCopy(index) {
     sale.items.forEach(item => {
       const itemTotal = Math.round((item.price || 0) * (item.qty || 1));
       itemsSummary += `<div style="display: flex; justify-content: space-between; margin-bottom: 6px; align-items: flex-start;">
-        <div style="padding-right: 10px; flex: 1;">(${item.qty || 1})  ${(item.name || 'Producto').toUpperCase()}</div>
+        <div style="padding-right: 10px; flex: 1;">(${item.qty || 1})  ${escHtml((item.name || 'Producto').toUpperCase())}</div>
         <div style="white-space: nowrap;">$${itemTotal.toLocaleString('es-CL')}</div>
       </div>`;
     });
   } else {
-    itemsSummary = `<div style="text-align: center; color: #64748B; padding: 10px 0;">Venta General — ${sale.doc || 'Nota de Venta'}</div>`;
+    itemsSummary = `<div style="text-align: center; color: #64748B; padding: 10px 0;">Venta General — ${escHtml(sale.doc || 'Nota de Venta')}</div>`;
   }
 
   const folioEl = document.getElementById('receipt-order-folio');
@@ -2754,7 +2764,7 @@ function renderReturnItems() {
 
     card.innerHTML = `
       <div style="flex: 1; padding-right: 15px;">
-        <span style="font-size: 18px; font-weight: 900; color: #1E293B; display: block; margin-bottom: 4px;">📦 ${item.name.toUpperCase()}</span>
+        <span style="font-size: 18px; font-weight: 900; color: #1E293B; display: block; margin-bottom: 4px;">📦 ${escHtml((item.name || '').toUpperCase())}</span>
         <span style="font-size: 14px; color: #64748B; font-weight: bold;">Comprados: <strong style="color: #0F172A;">${item.qty} unid.</strong> | Precio: <strong>$${item.price.toLocaleString('es-CL')} c/u</strong></span>
       </div>
       <div style="display: flex; align-items: center; gap: 12px; background: #F8FAFC; padding: 6px 12px; border-radius: 14px; border: 1px solid #E2E8F0;">
@@ -2865,10 +2875,10 @@ function confirmarDevolucionParcial() {
     const tr = document.createElement('tr');
     tr.style.background = "#FFF1F2";
     tr.innerHTML = `
-      <td style="font-weight: bold; color: #9F1239;">${dateStr}</td>
-      <td style="font-weight: bold;">${sale.user || 'Sheyla'}</td>
+      <td style="font-weight: bold; color: #9F1239;">${escHtml(dateStr)}</td>
+      <td style="font-weight: bold;">${escHtml(sale.user || 'Sheyla')}</td>
       <td style="font-weight: bold; color: #E11D48;">DEV. PARCIAL</td>
-      <td>DEVOLUCIÓN PARCIAL - ${sale.doc || 'BOLETA'} ${sale.folio || ''}</td>
+      <td>DEVOLUCIÓN PARCIAL - ${escHtml(sale.doc || 'BOLETA')} ${escHtml(sale.folio || '')}</td>
       <td style="font-weight: bold; color: #E11D48;">$0</td>
       <td>$0</td>
       <td style="font-weight: bold; color: #E11D48;">-$${totalReturnMonto.toLocaleString('es-CL')} (Reverso)</td>
@@ -2936,24 +2946,40 @@ function confirmarAnulacionVenta() {
   showCustomToast(`✅ Boleta anulada. Se devolvieron +${stockDevueltoCount} productos al stock y -$${montoAnulado.toLocaleString('es-CL')} en ventas.`);
 }
 
-// Función para sincronizar anulaciones y devoluciones parciales en Supabase de forma resiliente
-// Función para sincronizar anulaciones y devoluciones parciales en Supabase
-async function runSupabaseAnulacion(sale, returnedItems, status, total, originalTotal, type) {
+// Función para sincronizar anulaciones y devoluciones parciales en Supabase con cola offline de reintentos
+async function runSupabaseAnulacion(sale, returnedItems, status, total, originalTotal, type, fromQueue = false) {
+  const payload = {
+    sale: JSON.parse(JSON.stringify(sale || {})),
+    returnedItems: JSON.parse(JSON.stringify(returnedItems || [])),
+    status,
+    total,
+    originalTotal,
+    type
+  };
   try {
+    if (!navigator.onLine || typeof supabaseClient === 'undefined') {
+      if (!fromQueue && typeof enqueuePendingAnulacion === 'function') enqueuePendingAnulacion(payload);
+      return false;
+    }
+
     // A. Actualizar estado y total de la venta en Supabase
+    let errUpd = null;
     if (sale.id) {
-      await supabaseClient.from('ventas').update({
+      const res = await supabaseClient.from('ventas').update({
         estado: status,
         total: total,
         detalle_json: JSON.stringify(sale.items || [])
       }).eq('id', sale.id);
+      errUpd = res.error;
     } else if (sale.folio) {
-      await supabaseClient.from('ventas').update({
+      const res = await supabaseClient.from('ventas').update({
         estado: status,
         total: total,
         detalle_json: JSON.stringify(sale.items || [])
       }).eq('folio', sale.folio);
+      errUpd = res.error;
     }
+    if (errUpd) throw errUpd;
 
     // B. Devolver stock de productos devueltos en Supabase de forma atómica (CAS)
     if (returnedItems && Array.isArray(returnedItems)) {
@@ -2961,21 +2987,28 @@ async function runSupabaseAnulacion(sale, returnedItems, status, total, original
         if (item.id && item.id > 0) {
           const returnedQty = item.returnQty !== undefined ? (parseInt(item.returnQty) || 1) : (parseInt(item.qty) || 1);
           const newStock = await adjustCloudProductStock(item.id, returnedQty);
-          registrarAuditoria(item.id, item.name, status === 'ANULADO' ? 'ANULACION' : 'DEVOLUCION', `${status === 'ANULADO' ? 'Anulación' : 'Devolución'} #${sale.folio || ''}: Devuelta(s) +${returnedQty} unidad(es). Stock actual: ${newStock ?? 0}`);
+          registrarAuditoria(item.id, item.name, status === 'ANULADO' ? 'ANULACION' : 'DEVOLUCION', `${status === 'ANULADO' ? 'Anulación' : 'Devolución'} #${sale.folio || ''}: Devuelta(s) +${returnedQty} unidad(es). Stock actual: ${newStock !== null ? newStock : 'pendiente'}`);
         }
       }
     }
 
     // C. Registrar el reverso en caja_movimientos de Supabase
     const montoDevuelto = originalTotal > total ? (originalTotal - total) : 0;
-    await supabaseClient.from('caja_movimientos').insert({
+    const { error: errCaja } = await supabaseClient.from('caja_movimientos').insert({
       tipo: status === 'ANULADO' ? 'ANULACION' : 'RETIRO',
       monto: montoDevuelto,
       motivo: "ANULACIÓN/DEV. " + (sale.folio ? "#" + sale.folio : ''),
       cajera: sale.user || currentUserName || 'Sheyla'
     });
+    if (errCaja) throw errCaja;
+
+    return true;
   } catch (err) {
     console.error("Error al registrar la anulación/devolución en Supabase:", err);
+    if (!fromQueue && typeof enqueuePendingAnulacion === 'function') {
+      enqueuePendingAnulacion(payload);
+    }
+    return false;
   }
 }
 
@@ -4667,11 +4700,13 @@ window.addEventListener('keydown', function(e) {
 }, true);
 
 // ============================================================================
-// v6.0: COLA OFFLINE DE VENTAS, SEMÁFORO DE RED Y AUTO-ACTUALIZACIÓN ONLINE
+// v6.3: COLA OFFLINE DE VENTAS Y ANULACIONES, SEMÁFORO DE RED Y AUTO-ACTUALIZACIÓN
 // ============================================================================
-const POS_CLIENT_VERSION = '6.2';
+const POS_CLIENT_VERSION = '6.3';
 const PENDING_SALES_KEY = 'rm_pending_cloud_sales';
+const PENDING_ANULACIONES_KEY = 'rm_pending_cloud_anulaciones';
 let isFlushingPendingSales = false;
+let isFlushingPendingAnulaciones = false;
 let pendingPosUpdateVersion = null;
 
 function getPendingSalesQueue() {
@@ -4687,6 +4722,32 @@ function savePendingSalesQueue(queue) {
   try {
     localStorage.setItem(PENDING_SALES_KEY, JSON.stringify(queue));
   } catch (e) {}
+}
+
+function getPendingAnulacionesQueue() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PENDING_ANULACIONES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function savePendingAnulacionesQueue(queue) {
+  try {
+    localStorage.setItem(PENDING_ANULACIONES_KEY, JSON.stringify(queue));
+  } catch (e) {}
+}
+
+function enqueuePendingAnulacion(payload) {
+  if (!payload || !payload.sale) return;
+  const key = (payload.sale.folio || payload.sale.id || '') + '|' + (payload.status || '') + '|' + (payload.total ?? '');
+  const queue = getPendingAnulacionesQueue();
+  if (!queue.some(item => item && item.dedupKey === key)) {
+    queue.push({ ...payload, dedupKey: key, queuedAt: Date.now() });
+    savePendingAnulacionesQueue(queue);
+  }
+  updateNetStatusBadge();
 }
 
 function enqueuePendingSale(saleObj, skipCaja) {
@@ -4711,12 +4772,13 @@ function updateNetStatusBadge() {
         window.location.replace('index.html?v=' + encodeURIComponent(pendingPosUpdateVersion));
       } else {
         flushPendingCloudSales();
+        flushPendingCloudAnulaciones();
       }
     };
     document.body.appendChild(el);
   }
   if (!el) return;
-  const pendingCount = getPendingSalesQueue().length;
+  const pendingCount = getPendingSalesQueue().length + getPendingAnulacionesQueue().length;
   if (pendingPosUpdateVersion) {
     el.style.background = '#1D4ED8';
     el.style.color = '#FFFFFF';
@@ -4733,6 +4795,42 @@ function updateNetStatusBadge() {
     el.style.background = '#065F46';
     el.style.color = '#ECFDF5';
     el.textContent = '🟢 Nube OK • v' + POS_CLIENT_VERSION;
+  }
+}
+
+async function flushPendingCloudAnulaciones() {
+  if (isFlushingPendingAnulaciones || !navigator.onLine || typeof supabaseClient === 'undefined') {
+    updateNetStatusBadge();
+    return;
+  }
+  const queue = getPendingAnulacionesQueue();
+  if (queue.length === 0) {
+    updateNetStatusBadge();
+    return;
+  }
+  isFlushingPendingAnulaciones = true;
+  try {
+    const remaining = [];
+    for (const item of queue) {
+      try {
+        const ok = await runSupabaseAnulacion(
+          item.sale,
+          item.returnedItems,
+          item.status,
+          item.total,
+          item.originalTotal,
+          item.type,
+          true
+        );
+        if (!ok) remaining.push(item);
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    savePendingAnulacionesQueue(remaining);
+  } finally {
+    isFlushingPendingAnulaciones = false;
+    updateNetStatusBadge();
   }
 }
 
@@ -4801,14 +4899,15 @@ async function checkPosWebUpdate() {
   } catch (e) {}
 }
 
-window.addEventListener('online', () => { updateNetStatusBadge(); flushPendingCloudSales(); });
+window.addEventListener('online', () => { updateNetStatusBadge(); flushPendingCloudSales(); flushPendingCloudAnulaciones(); });
 window.addEventListener('offline', () => { updateNetStatusBadge(); });
 window.addEventListener('DOMContentLoaded', () => {
   updateNetStatusBadge();
   setTimeout(flushPendingCloudSales, 4000);
+  setTimeout(flushPendingCloudAnulaciones, 5000);
   setTimeout(checkPosWebUpdate, 15000);
 });
-setInterval(flushPendingCloudSales, 30000);
+setInterval(() => { flushPendingCloudSales(); flushPendingCloudAnulaciones(); }, 30000);
 setInterval(checkPosWebUpdate, 180000);
 
 
