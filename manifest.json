@@ -1,0 +1,22 @@
+{
+  "name": "Revolution Móvil POS - PuntoMax Ps",
+  "short_name": "Revolution POS",
+  "description": "Sistema de Gestión de Punto de Venta, Inventario y Facturación Electrónica - Sociedad Bartolo y Cordova SPA",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1E1B4B",
+  "theme_color": "#FF6600",
+  "icons": [
+    {
+      "src": "assets/logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "assets/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
