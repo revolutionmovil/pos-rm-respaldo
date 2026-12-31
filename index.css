@@ -1,0 +1,959 @@
+/* ==========================================================================
+   REVOLUTION MÓVIL - ESTILOS OFICIALES (CLON EXACTO PUNTOMAX)
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  user-select: none;
+}
+
+body {
+  background-color: #1E1B4B;
+  color: #FFFFFF;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image: radial-gradient(circle at 10% 20%, rgba(255, 102, 0, 0.15) 0%, transparent 40%),
+                    radial-gradient(circle at 90% 80%, rgba(0, 76, 145, 0.3) 0%, transparent 50%);
+}
+
+/* --- CONTENEDORES DE VISTAS --- */
+.view-container {
+  display: none;
+  min-height: 100vh;
+  animation: fadeIn 0.3s ease;
+}
+
+.view-container.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- ENCABEZADOS Y BARRA SUPERIOR (HEADER) --- */
+.top-nav-bar {
+  background-color: #1E1B4B;
+  height: 95px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 40px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  overflow: hidden;
+}
+
+.top-nav-title {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+/* REGLA CRÍTICA PARA EVITAR QUE IMÁGENES GIGANTES ROMPAN EL ENCABEZADO */
+.top-nav-bar img, .top-nav-title img {
+  max-height: 60px !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+
+/* --- BOTONES ESTILO 3D AUTÉNTICOS DE PUNTOMAX --- */
+.myButton {
+  font-size: 16px;
+  padding: 8px 16px;
+  display: inline-block;
+  margin: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.3);
+  border-bottom: 5px solid rgba(0,0,0,0.4);
+  box-shadow: 0 5px 0 rgba(0,0,0,0.2), inset 0 0 3px rgba(255,255,255,0.3);
+  cursor: pointer;
+  transition: 0.2s ease;
+  background: #004C91;
+  color: #FFFFFF;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+}
+.myButton:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 rgba(0,0,0,0.2), inset 0 0 5px rgba(255,255,255,0.4);
+  border-bottom-width: 6px;
+  background: #005FA3;
+}
+.myButton:active {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+}
+
+.BTN_SIRS2 {
+  font-size: 16px;
+  padding: 8px 18px;
+  display: inline-block;
+  margin: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.3);
+  border-bottom: 5px solid rgba(0,0,0,0.4);
+  box-shadow: 0 5px 0 rgba(0,0,0,0.2), inset 0 0 3px rgba(255,255,255,0.3);
+  cursor: pointer;
+  transition: 0.2s ease;
+  background: #FF6600;
+  color: #FFFFFF;
+  font-weight: bold;
+  text-align: center;
+}
+.BTN_SIRS2:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 rgba(0,0,0,0.2), inset 0 0 5px rgba(255,255,255,0.4);
+  border-bottom-width: 6px;
+  background: #FF7711;
+}
+.BTN_SIRS2:active {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
+}
+
+.myButtonLILA {
+  font-size: 16px;
+  padding: 8px 16px;
+  display: inline-block;
+  margin: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.3);
+  border-bottom: 5px solid rgba(0,0,0,0.4);
+  box-shadow: 0 5px 0 rgba(0,0,0,0.2), inset 0 0 3px rgba(255,255,255,0.3);
+  cursor: pointer;
+  transition: 0.2s ease;
+  background: #4C1D95;
+  color: #FFFFFF;
+  font-weight: bold;
+  text-align: center;
+}
+.myButtonLILA:hover {
+  transform: translateY(-2px);
+  background: #5B21B6;
+  border-bottom-width: 6px;
+}
+.myButtonLILA:active {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
+}
+
+.btn-green-3d {
+  background: #00CC00 !important;
+  border: 1px solid #009900 !important;
+  border-bottom: 5px solid #008000 !important;
+  color: white !important;
+  font-weight: bold !important;
+  cursor: pointer;
+  transition: 0.2s;
+  box-shadow: 0 4px 10px rgba(0, 204, 0, 0.3);
+}
+.btn-green-3d:hover {
+  background: #00DD00 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(0, 204, 0, 0.5);
+}
+.btn-green-3d:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px !important;
+}
+
+/* --- LOGIN BOX (CLON EXACTO DE LA CAPTURA DE INICIO) --- */
+.login-container-wrapper {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 60px auto 40px auto;
+  width: 440px;
+  height: 440px;
+}
+
+.tilted-box-orange {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border: 3px solid #FF6600;
+  border-radius: 45px;
+  transform: rotate(-12deg);
+  background: rgba(255, 102, 0, 0.05);
+  box-shadow: 0 0 25px rgba(255, 102, 0, 0.2);
+  z-index: 1;
+}
+
+.tilted-box-white {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border: 3px solid #FFFFFF;
+  border-radius: 45px;
+  transform: rotate(15deg);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 0 25px rgba(255, 255, 255, 0.1);
+  z-index: 2;
+}
+
+.main-login-card {
+  position: relative;
+  z-index: 3;
+  width: 360px;
+  height: 380px;
+  background: #1E1B4B;
+  border: 2px solid #38BDF8;
+  border-radius: 40px;
+  padding: 30px 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+}
+
+.login-footer-links {
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  margin-top: 50px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #CBD5E1;
+}
+
+.login-footer-links span {
+  cursor: pointer;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.login-footer-links span:hover {
+  color: #FFFFFF;
+  border-color: #FFFFFF;
+}
+
+/* --- TECLADOS QWERTY Y NUMÉRICOS EN PANTALLA POS --- */
+.key-qwerty {
+  background: #1E1B4B;
+  color: #FFFFFF;
+  border: 1px solid #4338CA;
+  border-bottom: 4px solid #312E81;
+  border-radius: 6px;
+  font-size: 22px;
+  font-weight: bold;
+  padding: 12px 0;
+  cursor: pointer;
+  transition: all 0.1s;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.3);
+  text-align: center;
+}
+.key-qwerty:hover {
+  background: #312E81;
+  transform: translateY(-2px);
+}
+.key-qwerty:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+/* --- CAJA POS (NUEVO DISEÑO REAL 2 COLUMNAS) --- */
+.pos-real-grid {
+  display: grid;
+  grid-template-columns: 1fr 450px;
+  gap: 30px;
+  padding: 20px 30px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.pos-search-area {
+  background: rgba(255, 255, 255, 0.03);
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pos-ticket-card {
+  background: #FFFFFF;
+  border-radius: 20px;
+  padding: 30px;
+  min-height: 650px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+  color: #1E1B4B;
+}
+
+.ticket-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+.ticket-table th {
+  background: #F1F5F9;
+  color: #334155;
+  padding: 10px;
+  text-align: left;
+  font-size: 14px;
+  border-bottom: 2px solid #CBD5E1;
+}
+
+.ticket-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #E2E8F0;
+  font-size: 15px;
+  color: #1E293B;
+}
+
+.ticket-summary-box {
+  background: #F8FAFC;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  margin-top: 20px;
+}
+
+.sum-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 16px;
+  color: #64748B;
+}
+
+.sum-line.total {
+  font-size: 24px;
+  font-weight: bold;
+  color: #0F172A;
+  border-top: 2px solid #CBD5E1;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.btn-cobrar-gigante {
+  width: 100%;
+  height: 65px;
+  font-size: 22px;
+  margin: 15px 0 0 0;
+  border-radius: 12px;
+}
+
+/* --- TABLAS DE DATOS GENERALES (INVENTARIO, HISTORIAL) --- */
+.panel-card {
+  background: #FFFFFF;
+  border-radius: 16px;
+  padding: 25px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+  color: #1E293B;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #E2E8F0;
+  padding-bottom: 15px;
+  margin-bottom: 20px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  background: #F8FAFC;
+  padding: 14px;
+  text-align: left;
+  font-weight: bold;
+  color: #475569;
+  border-bottom: 2px solid #CBD5E1;
+}
+
+.data-table td {
+  padding: 14px;
+  border-bottom: 1px solid #E2E8F0;
+  color: #334155;
+}
+
+.data-table tr:hover {
+  background: #F1F5F9;
+}
+
+/* --- MODALES --- */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(5px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-box {
+  background: #FFFFFF;
+  color: #1E293B;
+  border-radius: 16px;
+  padding: 30px;
+  width: 90%;
+  max-width: 500px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  border: 3px solid #004C91;
+}
+
+/* --- CONTROL DE CAJA (CLON EXACTO PUNTOMAX) --- */
+.controlbox-grid {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 30px;
+  max-width: 1500px;
+  margin: 20px auto;
+  padding: 0 20px;
+}
+
+.control-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.control-select-row {
+  display: flex;
+  gap: 10px;
+}
+
+.control-select {
+  background: #1E1B4B;
+  color: #FFFFFF;
+  border: 2px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: bold;
+  width: 100%;
+  outline: none;
+  cursor: pointer;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+}
+
+.control-select:focus {
+  border-color: #FF6600;
+}
+
+.btn-control-orange {
+  background: #FF6600;
+  color: #FFFFFF;
+  border: none;
+  border-bottom: 5px solid #CC5200;
+  border-radius: 10px;
+  padding: 15px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 6px 15px rgba(255, 102, 0, 0.4);
+  transition: all 0.15s;
+  text-align: center;
+  margin-top: 5px;
+}
+.btn-control-orange:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(255, 102, 0, 0.6);
+  background: #FF7719;
+}
+.btn-control-orange:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.btn-control-green {
+  background: #00E676;
+  color: #FFFFFF;
+  border: none;
+  border-bottom: 5px solid #00B25C;
+  border-radius: 10px;
+  padding: 15px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 6px 15px rgba(0, 230, 118, 0.4);
+  transition: all 0.15s;
+  text-align: center;
+}
+.btn-control-green:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 230, 118, 0.6);
+  background: #1AE983;
+}
+.btn-control-green:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.btn-control-white {
+  background: #FFFFFF;
+  color: #1E1B4B;
+  border: none;
+  border-bottom: 5px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+  transition: all 0.15s;
+  text-align: center;
+}
+.btn-control-white:hover {
+  transform: translateY(-2px);
+  background: #F8FAFC;
+}
+.btn-control-white:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.cartola-card {
+  background: #FFFFFF;
+  border-radius: 20px;
+  padding: 25px 30px;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  min-height: 550px;
+  justify-content: space-between;
+  color: #1E1B4B;
+}
+
+.cartola-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #38BDF8;
+  margin-bottom: 15px;
+}
+
+.cartola-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #1E1B4B;
+}
+
+.cartola-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #38BDF8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #38BDF8;
+  font-weight: bold;
+  font-size: 20px;
+}
+
+.cartola-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cartola-table th {
+  background: #FFFFFF;
+  color: #1E1B4B;
+  font-weight: bold;
+  font-size: 18px;
+  text-align: left;
+  padding: 16px 12px;
+  border-bottom: 2px solid #CBD5E1;
+}
+
+.cartola-table td {
+  padding: 18px 12px;
+  font-size: 17px;
+  color: #334155;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.cartola-table tr:nth-child(even) {
+  background-color: #F8FAFC;
+}
+
+.cartola-table tr:hover {
+  background-color: #F1F5F9;
+}
+
+.cartola-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 25px;
+  padding-top: 15px;
+}
+
+.btn-page-orange {
+  background: #FF6600;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(255, 102, 0, 0.3);
+}
+.btn-page-orange:hover {
+  background: #FF7719;
+}
+
+.page-input {
+  width: 60px;
+  text-align: center;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #1E1B4B;
+}
+
+/* --- ARQUEO DE CAJA (CLON EXACTO PUNTOMAX MONEDAS Y BILLETES) --- */
+.arqueo-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1550px;
+  margin: 30px auto;
+  padding: 0 20px;
+  gap: 30px;
+}
+
+.side-arrow-bar {
+  width: 70px;
+  height: 480px;
+  background: #FFFFFF;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  font-size: 36px;
+  font-weight: bold;
+  color: #1E1B4B;
+  transition: all 0.2s;
+  user-select: none;
+}
+.side-arrow-bar:hover {
+  background: #F8FAFC;
+  transform: scale(1.03);
+  color: #FF6600;
+}
+.side-arrow-bar:active {
+  transform: scale(0.97);
+}
+
+.denom-grid {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  flex: 1;
+  gap: 20px;
+}
+
+.denom-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.denom-count {
+  font-size: 42px;
+  font-weight: bold;
+  color: #FFFFFF;
+  line-height: 1;
+}
+
+.denom-subtotal {
+  font-size: 20px;
+  font-weight: bold;
+  color: #38BDF8;
+  margin-bottom: 10px;
+}
+
+/* Gráficos de Monedas CSS */
+.coin-graphic {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.6), inset 0 0 15px rgba(0,0,0,0.4);
+  user-select: none;
+  position: relative;
+  border: 4px solid rgba(255,255,255,0.2);
+}
+.coin-graphic::before {
+  content: "";
+  position: absolute;
+  top: 10px; left: 10px; right: 10px; bottom: 10px;
+  border-radius: 50%;
+  border: 2px dashed rgba(0,0,0,0.2);
+}
+
+.coin-500 {
+  background: radial-gradient(circle, #E2E8F0 45%, #F59E0B 48%, #D97706 100%);
+  color: #334155;
+}
+.coin-100 {
+  background: radial-gradient(circle, #F59E0B 45%, #E2E8F0 48%, #94A3B8 100%);
+  color: #1E293B;
+}
+.coin-50 {
+  background: radial-gradient(circle, #D97706 0%, #92400E 100%);
+  color: #FEF3C7;
+  border-radius: 40%; /* Forma decagonal visual */
+}
+.coin-10 {
+  background: radial-gradient(circle, #FBBF24 0%, #B45309 100%);
+  color: #78350F;
+}
+
+.coin-val {
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1;
+  z-index: 1;
+}
+.coin-label {
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  z-index: 1;
+}
+
+/* Gráficos de Billetes CSS Verticales */
+.bill-graphic {
+  width: 130px;
+  height: 240px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 10px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+  user-select: none;
+  position: relative;
+  border: 2px solid rgba(255,255,255,0.3);
+  overflow: hidden;
+}
+.bill-graphic::after {
+  content: "S";
+  position: absolute;
+  font-size: 110px;
+  font-weight: 900;
+  opacity: 0.12;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.bill-20000 {
+  background: linear-gradient(180deg, #F97316 0%, #9A3412 100%);
+  color: #FFFFFF;
+}
+.bill-10000 {
+  background: linear-gradient(180deg, #0EA5E9 0%, #0369A1 100%);
+  color: #FFFFFF;
+}
+.bill-5000 {
+  background: linear-gradient(180deg, #F43F5E 0%, #BE123C 100%);
+  color: #FFFFFF;
+}
+.bill-2000 {
+  background: linear-gradient(180deg, #A855F7 0%, #6B21A8 100%);
+  color: #FFFFFF;
+}
+.bill-1000 {
+  background: linear-gradient(180deg, #22C55E 0%, #15803D 100%);
+  color: #FFFFFF;
+}
+
+.bill-val-top {
+  font-size: 18px;
+  font-weight: 900;
+  align-self: flex-start;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+}
+.bill-val-main {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  z-index: 1;
+}
+.bill-val-bottom {
+  font-size: 18px;
+  font-weight: 900;
+  align-self: flex-end;
+  writing-mode: vertical-rl;
+}
+
+.denom-btn-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.btn-denom-minus {
+  width: 55px;
+  height: 55px;
+  background: #FFFFFF;
+  color: #1E1B4B;
+  border: none;
+  border-bottom: 4px solid #CBD5E1;
+  border-radius: 8px;
+  font-size: 32px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  transition: all 0.1s;
+}
+.btn-denom-minus:hover {
+  background: #F1F5F9;
+  transform: translateY(-2px);
+}
+.btn-denom-minus:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+.btn-denom-plus {
+  width: 55px;
+  height: 55px;
+  background: #FF6600;
+  color: #FFFFFF;
+  border: none;
+  border-bottom: 4px solid #CC5200;
+  border-radius: 8px;
+  font-size: 32px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(255, 102, 0, 0.4);
+  transition: all 0.1s;
+}
+.btn-denom-plus:hover {
+  background: #FF7719;
+  transform: translateY(-2px);
+}
+.btn-denom-plus:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+
+/* --- IMÁGENES REALES DE BILLETES Y MONEDAS --- */
+.real-bill-img {
+  width: 130px;
+  height: 250px;
+  object-fit: contain;
+  border-radius: 12px;
+  filter: drop-shadow(0 10px 25px rgba(0,0,0,0.6));
+  transition: transform 0.15s;
+  cursor: pointer;
+}
+.real-bill-img:hover {
+  transform: scale(1.05);
+}
+
+.real-coin-img {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 20px rgba(0,0,0,0.6));
+  transition: transform 0.15s;
+  cursor: pointer;
+}
+.real-coin-img:hover {
+  transform: scale(1.08) rotate(5deg);
+}
+
+/* --- ESTILOS GLOBAL DE MENÚS DESPLEGABLES (SELECT & OPTION) --- */
+select {
+  background-color: #1E1B4B !important;
+  color: #FFFFFF !important;
+  border: 1px solid #6366F1 !important;
+  outline: none !important;
+  cursor: pointer;
+}
+option {
+  background-color: #1E1B4B !important;
+  color: #FFFFFF !important;
+  padding: 8px 12px !important;
+  font-size: 15px !important;
+}
+
+/* --- ESTILOS DE IMPRESIÓN PARA TICKETERA TÉRMICA 80mm --- */
+@media print {
+  body {
+    background: white !important;
+    background-image: none !important;
+  }
+  .view-container, .modal-overlay:not(#modal-receipt) {
+    display: none !important;
+  }
+  #modal-receipt, #modal-receipt * {
+    visibility: visible !important;
+  }
+  #modal-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: auto;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    box-shadow: none !important;
+  }
+  #modal-receipt .modal-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 8px !important;
+    margin: 0 !important;
+    background: white !important;
+    color: black !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+  }
+  #receipt-no-print-btns {
+    display: none !important;
+  }
+}
