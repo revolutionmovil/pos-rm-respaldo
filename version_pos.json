@@ -1,4 +1,4 @@
 {
-  "version": "6.3",
-  "notes": "Fase 1 auditoria: proteccion XSS, ajuste de stock atomico CAS sin sobrescritura ciega y cola offline de anulaciones."
+  "version": "6.4",
+  "notes": "Auditoria Bloque A: precio tienda seguro, Realtime incremental, reconciliacion 48h, XSS completo y cola offline de caja."
 }
