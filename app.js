@@ -398,7 +398,8 @@ async function initCloudSync() {
       if (typeof renderPosCatalog === 'function') renderPosCatalog();
     }
 
-    // 4. Obtener Ventas Recientes
+    // 4. Obtener Ventas Recientes (leer respaldo local ANTES de sobrescribirlo para poder reconciliar)
+    const prevLocalHistory = safeParseJSON(localStorage.getItem('rm_sales_history'), []);
     const { data: ventas, error: errSales } = await supabaseClient.from('ventas').select('*').order('id', { ascending: false }).limit(300);
     if (errSales) throw errSales;
     if (ventas) {
@@ -435,12 +436,18 @@ async function initCloudSync() {
       localStorage.setItem('rm_caja_movimientos', JSON.stringify(cajaMovimientos));
     }
 
-    // AHORA: Reconciliar ventas huérfanas en localStorage
+    // Reconciliar ventas huérfanas de las últimas 48h que no llegaron a Supabase
     try {
-      const localHistory = safeParseJSON(localStorage.getItem('rm_sales_history'), []);
-      if (localHistory && localHistory.length > 0 && salesHistory.length > 0) {
-        const missingSales = localHistory.filter(localSale => {
-          const exists = salesHistory.some(s => s.id === localSale.id || (s.date === localSale.date && s.total === localSale.total));
+      const cutoffTs = Date.now() - (48 * 3600 * 1000);
+      if (Array.isArray(prevLocalHistory) && prevLocalHistory.length > 0) {
+        const missingSales = prevLocalHistory.filter(localSale => {
+          if (!localSale || localSale.id) return false; // Solo ventas creadas localmente sin ID en nube
+          const saleTs = getEventTimestamp(localSale.date);
+          if (saleTs > 0 && saleTs < cutoffTs) return false;
+          const exists = salesHistory.some(s =>
+            (localSale.folio && s.folio === localSale.folio) ||
+            (s.date === localSale.date && s.total === localSale.total)
+          );
           return !exists;
         });
 
@@ -452,7 +459,7 @@ async function initCloudSync() {
             if (!originalFolio.includes('-')) {
               localSale.folio = `RM-${currentFolioNumber++}-${branchSuffix}`;
             }
-            const skipCaja = cajaMovimientos.some(m => m.desc && m.desc.includes(originalFolio));
+            const skipCaja = cajaMovimientos.some(m => m.desc && originalFolio && m.desc.includes(originalFolio));
             syncCloudSale(localSale, skipCaja);
             salesHistory.unshift(localSale);
           }
@@ -584,15 +591,26 @@ async function syncCloudSale(saleObj, skipCaja = false, fromQueue = false) {
       }
     }
 
-    // B. Insertar Movimiento de Caja
+    // B. Insertar Movimiento de Caja (verificando error y encolando offline si falla)
     if (!skipCaja) {
-      await supabaseClient.from('caja_movimientos').insert({
-        tipo: 'VENTA',
+      const cajaPayload = {
+        type: 'VENTA',
         monto: saleObj.total || 0,
         motivo: "VENTA " + (saleObj.doc || 'BOLETA') + " #" + finalFolio,
-        cajera: saleObj.user || currentUserName || 'Sheyla',
+        user: saleObj.user || currentUserName || 'Sheyla',
         creado_en: isoNow
+      };
+      const { error: errCaja } = await supabaseClient.from('caja_movimientos').insert({
+        tipo: cajaPayload.type,
+        monto: cajaPayload.monto,
+        motivo: cajaPayload.motivo,
+        cajera: cajaPayload.user,
+        creado_en: cajaPayload.creado_en
       });
+      if (errCaja && typeof enqueuePendingCaja === 'function') {
+        console.warn("⚠️ Movimiento de caja de venta encolado para reintento:", errCaja);
+        enqueuePendingCaja(cajaPayload);
+      }
     }
 
     // C. Descontar Stock de Productos en Supabase de forma atómica (CAS)
@@ -616,17 +634,32 @@ async function syncCloudSale(saleObj, skipCaja = false, fromQueue = false) {
   }
 }
 
-async function syncCloudCaja(cajaObj) {
+async function syncCloudCaja(cajaObj, fromQueue = false) {
+  const payload = {
+    type: cajaObj.type || 'RETIRO',
+    monto: cajaObj.monto || 0,
+    motivo: cajaObj.motivo || cajaObj.desc || 'Movimiento de caja',
+    user: cajaObj.user || currentUserName || 'Sheyla',
+    creado_en: cajaObj.creado_en || new Date().toISOString()
+  };
   try {
-    await supabaseClient.from('caja_movimientos').insert({
-      tipo: cajaObj.type || 'RETIRO',
-      monto: cajaObj.monto || 0,
-      motivo: cajaObj.motivo || cajaObj.desc || 'Movimiento de caja',
-      cajera: cajaObj.user || currentUserName || 'Sheyla',
-      creado_en: new Date().toISOString()
+    if (!navigator.onLine || typeof supabaseClient === 'undefined') {
+      if (!fromQueue && typeof enqueuePendingCaja === 'function') enqueuePendingCaja(payload);
+      return false;
+    }
+    const { error } = await supabaseClient.from('caja_movimientos').insert({
+      tipo: payload.type,
+      monto: payload.monto,
+      motivo: payload.motivo,
+      cajera: payload.user,
+      creado_en: payload.creado_en
     });
+    if (error) throw error;
+    return true;
   } catch (err) {
     console.error("Error al guardar movimiento de caja en Supabase:", err);
+    if (!fromQueue && typeof enqueuePendingCaja === 'function') enqueuePendingCaja(payload);
+    return false;
   }
 }
 
@@ -669,7 +702,7 @@ async function syncCloudProduct(prodObj, isNew = false) {
     const id = prodObj.id;
 
     if (id && !isNew) {
-      await supabaseClient.from('productos').upsert({
+      const { error: errUpsert } = await supabaseClient.from('productos').upsert({
         id: id,
         codigo: code,
         codigo_barras: barcode,
@@ -685,6 +718,7 @@ async function syncCloudProduct(prodObj, isNew = false) {
         local_nombre: local,
         cajera: user
       });
+      if (errUpsert) throw errUpsert;
     } else {
       const { data, error } = await supabaseClient.from('productos').insert({
         codigo: code,
@@ -781,98 +815,136 @@ document.addEventListener('DOMContentLoaded', () => {
   // 5. Sincronizar en segundo plano con la nube y activar Tiempo Real
   initCloudSync().then(() => {
     if (supabaseClient) {
-      // A. Canal de Productos
+      // Helper para mapear 1 producto de Realtime sin recargar los 1.000+ productos
+      const mapRealtimeProduct = (p) => ({
+        id: p.id,
+        code: p.codigo || `SYS::${p.id}`,
+        barcode: p.codigo_barras || "",
+        group: p.categoria ? p.categoria.toUpperCase() : "GENERAL",
+        area: "BOUTIQUE",
+        name: p.nombre,
+        cat: p.categoria ? p.categoria.toLowerCase() : "general",
+        price: parseInt(p.precio) || 0,
+        stock: parseInt(p.stock) || 0,
+        min: (p.stock_minimo !== undefined && p.stock_minimo !== null && !isNaN(parseInt(p.stock_minimo))) ? parseInt(p.stock_minimo) : 2,
+        img: p.imagen || "",
+        cost: parseInt(p.precio_costo) || 0,
+        precio_tienda: parseInt(p.precio_tienda) || 0,
+        precio_tienda_mayorista: parseInt(p.precio_tienda_mayorista) || 0,
+        local: p.local_nombre || "SANTIAGO",
+        user: p.cajera || "Sheyla"
+      });
+      let rtProdRenderTimer = null;
+      let rtProdFullTimer = null;
+      let rtVentasTimer = null;
+      let rtCajaTimer = null;
+      const scheduleProdRender = () => {
+        clearTimeout(rtProdRenderTimer);
+        rtProdRenderTimer = setTimeout(() => {
+          localStorage.setItem('rm_products_db', JSON.stringify(productsDB));
+          renderInventory();
+          if (typeof renderPosCatalog === 'function') renderPosCatalog();
+        }, 400);
+      };
+
+      // A. Canal de Productos (Incremental + debounce)
       supabaseClient.channel('public:productos')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, async (payload) => {
-          console.log("🔄 Cambio en productos detectado por Realtime:", payload);
           try {
-            const productos = await fetchAllSupabaseProducts(supabaseClient);
-            if (productos) {
-              productsDB = productos.map(p => ({
-                id: p.id,
-                code: p.codigo || `SYS::${p.id}`,
-                barcode: p.codigo_barras || "",
-                group: p.categoria ? p.categoria.toUpperCase() : "GENERAL",
-                area: "BOUTIQUE",
-                name: p.nombre,
-                cat: p.categoria ? p.categoria.toLowerCase() : "general",
-                price: parseInt(p.precio) || 0,
-                stock: parseInt(p.stock) || 0,
-                min: (p.stock_minimo !== undefined && p.stock_minimo !== null && !isNaN(parseInt(p.stock_minimo))) ? parseInt(p.stock_minimo) : 2,
-                img: p.imagen || "",
-                cost: parseInt(p.precio_costo) || 0,
-                precio_tienda: parseInt(p.precio_tienda) || 0,
-                precio_tienda_mayorista: parseInt(p.precio_tienda_mayorista) || 0,
-                local: p.local_nombre || "SANTIAGO",
-                user: p.cajera || "Sheyla"
-              }));
-              localStorage.setItem('rm_products_db', JSON.stringify(productsDB));
-              renderInventory();
-              if (typeof renderPosCatalog === 'function') renderPosCatalog();
-              showCustomToast("🔄 Catálogo de productos actualizado al instante.");
+            const ev = payload && payload.eventType;
+            if ((ev === 'INSERT' || ev === 'UPDATE') && payload.new && payload.new.id) {
+              const mapped = mapRealtimeProduct(payload.new);
+              const idx = productsDB.findIndex(x => x.id === mapped.id);
+              if (idx >= 0) productsDB[idx] = mapped;
+              else productsDB.push(mapped);
+              scheduleProdRender();
+              if (ev === 'INSERT') showCustomToast("🔄 Nuevo producto agregado al catálogo.");
+              return;
             }
+            if (ev === 'DELETE' && payload.old && payload.old.id) {
+              productsDB = productsDB.filter(x => x.id !== payload.old.id);
+              scheduleProdRender();
+              return;
+            }
+            // Respaldo con debounce si el payload vino incompleto
+            clearTimeout(rtProdFullTimer);
+            rtProdFullTimer = setTimeout(async () => {
+              try {
+                const productos = await fetchAllSupabaseProducts(supabaseClient);
+                if (productos) {
+                  productsDB = productos.map(mapRealtimeProduct);
+                  scheduleProdRender();
+                }
+              } catch (e) {
+                console.error("Error al refrescar productos en tiempo real:", e);
+              }
+            }, 4000);
           } catch (e) {
-            console.error("Error al refrescar productos en tiempo real:", e);
+            console.error("Error al procesar producto Realtime:", e);
           }
         })
         .subscribe();
 
-      // B. Canal de Ventas (Alternativa B - Silenciosa)
+      // B. Canal de Ventas (Silencioso + debounce 2.5s)
       supabaseClient.channel('public:ventas')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas' }, async (payload) => {
-          console.log("🔄 Cambio en ventas detectado por Realtime:", payload);
-          try {
-            const { data: ventas } = await supabaseClient.from('ventas').select('*').order('id', { ascending: false }).limit(300);
-            if (ventas) {
-              salesHistory = ventas.map(v => {
-                let itemsArr = [];
-                try { itemsArr = JSON.parse(v.detalle_json || '[]'); } catch(e){}
-                return {
-                  id: v.id,
-                  folio: v.folio || `RM-${v.id}`,
-                  date: normalizeDate(v.creado_en),
-                  user: v.cajera || 'Sheyla',
-                  doc: (v.folio && v.folio.includes('RM')) ? 'NOTA DE VENTA' : 'BOLETA',
-                  total: parseInt(v.total) || 0,
-                  status: v.estado || 'EMITIDO',
-                  pay: v.metodo_pago || 'EFECTIVO',
-                  items: itemsArr
-                };
-              });
-              localStorage.setItem('rm_sales_history', JSON.stringify(salesHistory));
-              if (typeof renderSalesHistory === 'function') renderSalesHistory();
-              if (typeof renderHistory === 'function') renderHistory();
-              if (typeof updateControlTotals === 'function') updateControlTotals();
-              if (typeof renderCartola === 'function') renderCartola();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas' }, () => {
+          clearTimeout(rtVentasTimer);
+          rtVentasTimer = setTimeout(async () => {
+            try {
+              const { data: ventas } = await supabaseClient.from('ventas').select('*').order('id', { ascending: false }).limit(300);
+              if (ventas) {
+                salesHistory = ventas.map(v => {
+                  let itemsArr = [];
+                  try { itemsArr = JSON.parse(v.detalle_json || '[]'); } catch(e){}
+                  return {
+                    id: v.id,
+                    folio: v.folio || `RM-${v.id}`,
+                    date: normalizeDate(v.creado_en),
+                    user: v.cajera || 'Sheyla',
+                    doc: (v.folio && v.folio.includes('RM')) ? 'NOTA DE VENTA' : 'BOLETA',
+                    total: parseInt(v.total) || 0,
+                    status: v.estado || 'EMITIDO',
+                    pay: v.metodo_pago || 'EFECTIVO',
+                    items: itemsArr
+                  };
+                });
+                localStorage.setItem('rm_sales_history', JSON.stringify(salesHistory));
+                if (typeof renderSalesHistory === 'function') renderSalesHistory();
+                if (typeof renderHistory === 'function') renderHistory();
+                if (typeof updateControlTotals === 'function') updateControlTotals();
+                if (typeof renderCartola === 'function') renderCartola();
+              }
+            } catch (e) {
+              console.error("Error al refrescar ventas en tiempo real:", e);
             }
-          } catch (e) {
-            console.error("Error al refrescar ventas en tiempo real:", e);
-          }
+          }, 2500);
         })
         .subscribe();
 
-      // C. Canal de Caja Movimientos (Alternativa B - Silenciosa)
+      // C. Canal de Caja Movimientos (Silencioso + debounce 2.5s)
       supabaseClient.channel('public:caja_movimientos')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'caja_movimientos' }, async (payload) => {
-          console.log("🔄 Cambio en caja detectado por Realtime:", payload);
-          try {
-            const { data: movimientos } = await supabaseClient.from('caja_movimientos').select('*').order('id', { ascending: false }).limit(300);
-            if (movimientos) {
-              cajaMovimientos = movimientos.map(m => ({
-                id: m.id,
-                date: normalizeDate(m.creado_en),
-                user: m.cajera || 'Sheyla',
-                type: m.tipo || 'VENTA',
-                desc: m.motivo || '',
-                monto: parseInt(m.monto) || 0
-              }));
-              localStorage.setItem('rm_caja_movimientos', JSON.stringify(cajaMovimientos));
-              if (typeof renderCartola === 'function') renderCartola();
-              if (typeof updateControlTotals === 'function') updateControlTotals();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'caja_movimientos' }, () => {
+          clearTimeout(rtCajaTimer);
+          rtCajaTimer = setTimeout(async () => {
+            try {
+              const { data: movimientos } = await supabaseClient.from('caja_movimientos').select('*').order('id', { ascending: false }).limit(300);
+              if (movimientos) {
+                cajaMovimientos = movimientos.map(m => ({
+                  id: m.id,
+                  date: normalizeDate(m.creado_en),
+                  user: m.cajera || 'Sheyla',
+                  type: m.tipo || 'VENTA',
+                  desc: m.motivo || '',
+                  monto: parseInt(m.monto) || 0
+                }));
+                localStorage.setItem('rm_caja_movimientos', JSON.stringify(cajaMovimientos));
+                if (typeof renderCartola === 'function') renderCartola();
+                if (typeof updateControlTotals === 'function') updateControlTotals();
+              }
+            } catch (e) {
+              console.error("Error al refrescar caja en tiempo real:", e);
             }
-          } catch (e) {
-            console.error("Error al refrescar caja en tiempo real:", e);
-          }
+          }, 2500);
         })
         .subscribe();
 
@@ -1018,25 +1090,7 @@ function closeModal(modalId) {
   }
 }
 
-// --- TECLADO NUMÉRICO POPUP DE LOGIN Y SUPERVISOR (4321) ---
-let auth4321Callback = null;
-
-function requireAuth4321(callback, actionName) {
-  auth4321Callback = callback;
-  currentKeypadTarget = 'auth4321';
-  const title = document.getElementById('keypad-modal-title');
-  const screen = document.getElementById('modal-keypad-screen');
-  
-  if (title) {
-    title.textContent = actionName ? `AUTORIZACIÓN: ${actionName.toUpperCase()}` : 'AUTORIZACIÓN SUPERVISOR';
-  }
-  if (screen) {
-    screen.textContent = '';
-  }
-  
-  openModal('modal-keypad');
-}
-
+// --- TECLADO NUMÉRICO POPUP DE LOGIN ---
 function openKeypadModal(targetType) {
   currentKeypadTarget = targetType;
   const title = document.getElementById('keypad-modal-title');
@@ -1076,19 +1130,6 @@ function modalKeypadBackspace() {
 function modalKeypadAccept() {
   const screen = document.getElementById('modal-keypad-screen');
   let val = screen ? screen.textContent.replace('••••', '') : '';
-
-  if (currentKeypadTarget === 'auth4321') {
-    const expectedSupPin = String((typeof systemCloudConfig !== 'undefined' && systemCloudConfig && systemCloudConfig.pin_supervisor) ? systemCloudConfig.pin_supervisor : '4321').trim();
-    const expectedMasterPin = String((typeof systemCloudConfig !== 'undefined' && systemCloudConfig && systemCloudConfig.pin_maestro) ? systemCloudConfig.pin_maestro : '').trim();
-    if (val && (val === expectedSupPin || (expectedMasterPin && val === expectedMasterPin))) {
-      closeModal('modal-keypad');
-      if (auth4321Callback) auth4321Callback();
-    } else {
-      alert('❌ Clave de Supervisor incorrecta.');
-      if (screen) screen.textContent = '';
-    }
-    return;
-  }
 
   const input = document.getElementById(`input-${currentKeypadTarget}`);
   if (screen && input) {
@@ -1374,7 +1415,7 @@ function renderPosSearchResults() {
     box.style.display = 'block';
     box.innerHTML = `
       <div style="color: white; text-align: center; padding: 15px; font-size: 16px;">
-        ⚠️ No se encontraron productos coincidentes con "${input.value}"
+        ⚠️ No se encontraron productos coincidentes con "${escHtml(input.value)}"
       </div>
       <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
         <button onclick="closePosSearch()" style="background: #FF3300; color: white; border: none; padding: 6px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">Cerrar búsqueda</button>
@@ -1389,8 +1430,8 @@ function renderPosSearchResults() {
   matches.forEach(prod => {
     const cleanCode = prod.code ? prod.code.replace('ENV:. SYS::', '').trim() : '';
     const imgHtml = prod.img 
-      ? `<div onclick="event.stopPropagation(); openProductImageModal('${prod.name.replace(/'/g, "\\'")}', '${prod.img}')" style="width: 42px; height: 42px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: white; overflow: hidden; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" title="Clic para ver foto real">
-           <img src="${prod.img}" style="width: 100%; height: 100%; object-fit: cover;" />
+      ? `<div data-img-name="${escHtml(prod.name)}" data-img-src="${escHtml(prod.img)}" onclick="event.stopPropagation(); openProductImageModal(this.dataset.imgName, this.dataset.imgSrc)" style="width: 42px; height: 42px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: white; overflow: hidden; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" title="Clic para ver foto real">
+           <img src="${escHtml(prod.img)}" style="width: 100%; height: 100%; object-fit: cover;" />
          </div>`
       : `<div style="width: 42px; height: 42px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Sin foto disponible">
            <i class="fa-solid fa-image" style="font-size: 18px; color: rgba(255,255,255,0.2);"></i>
@@ -1404,8 +1445,8 @@ function renderPosSearchResults() {
         </div>
         
         <div style="flex: 1; min-width: 0; text-align: left;">
-          <div style="color: white; font-weight: bold; font-size: 14px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${prod.name}</div>
-          <div style="color: #CBD5E1; font-size: 11px; margin-top: 2px;">C.S. ${217000 + prod.id} / C.E.: ${cleanCode}</div>
+          <div style="color: white; font-weight: bold; font-size: 14px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escHtml(prod.name)}</div>
+          <div style="color: #CBD5E1; font-size: 11px; margin-top: 2px;">C.S. ${217000 + prod.id} / C.E.: ${escHtml(cleanCode)}</div>
         </div>
 
         <div style="text-align: right; white-space: nowrap; padding: 0 8px;">
@@ -1734,14 +1775,7 @@ function startCheckoutFlow() {
     return;
   }
 
-  // Fijar el precio final de venta calculado en la propiedad item.price para que se guarde e imprima correctamente
-  ticketCart.forEach(item => {
-    if (item.price_venta !== undefined) {
-      item.price = item.price_venta;
-    }
-  });
-
-  currentSaleTotal = ticketCart.reduce((acc, item) => acc + Math.round(item.price * item.qty), 0);
+  currentSaleTotal = ticketCart.reduce((acc, item) => acc + Math.round((item.price_venta !== undefined ? item.price_venta : item.price) * item.qty), 0);
   currentSaleOrderFolio = `1108${currentFolioNumber}`;
 
   const titleEl = document.getElementById('pay-method-order-title');
@@ -1840,7 +1874,8 @@ function finishSale(docType) {
   let itemsSummary = '';
 
   ticketCart.forEach(item => {
-    const itemTotal = Math.round(item.price * item.qty);
+    const unitPrice = item.price_venta !== undefined ? item.price_venta : item.price;
+    const itemTotal = Math.round(unitPrice * item.qty);
     subtotal += itemTotal;
     itemsSummary += `<div style="display: flex; justify-content: space-between; margin-bottom: 6px; align-items: flex-start;">
       <div style="padding-right: 10px; flex: 1;">(${item.qty})  ${escHtml((item.name || '').toUpperCase())}</div>
@@ -1876,7 +1911,7 @@ function finishSale(docType) {
     total: total,
     status: "EMITIDO",
     pay: currentSalePayMethod || 'EFECTIVO',
-    items: JSON.parse(JSON.stringify(ticketCart))
+    items: ticketCart.map(it => ({ ...it, price: it.price_venta !== undefined ? it.price_venta : it.price }))
   });
   syncCloudSale(salesHistory[0]);
   localStorage.setItem('rm_sales_history', JSON.stringify(salesHistory));
@@ -3269,10 +3304,10 @@ function renderCartola() {
     }
 
     tr.innerHTML = `
-      <td style="font-weight: bold;">${displayDate}</td>
-      <td style="font-weight: bold;">${ev.user}</td>
-      <td style="font-weight: bold; color: ${ev.cargo > 0 ? '#DC2626' : (ev.abono > 0 ? '#16A34A' : '#1E3A8A')};">${ev.type}</td>
-      <td>${ev.desc}</td>
+      <td style="font-weight: bold;">${escHtml(displayDate)}</td>
+      <td style="font-weight: bold;">${escHtml(ev.user)}</td>
+      <td style="font-weight: bold; color: ${ev.cargo > 0 ? '#DC2626' : (ev.abono > 0 ? '#16A34A' : '#1E3A8A')};">${escHtml(ev.type)}</td>
+      <td>${escHtml(ev.desc)}</td>
       <td style="font-weight: bold; color: #DC2626;">${cargoStr}</td>
       <td style="font-weight: bold; color: #16A34A;">${abonoStr}</td>
       <td style="font-weight: bold; color: #0F172A;">${saldoStr}</td>
@@ -4005,10 +4040,10 @@ function renderBoletasHistory() {
     tr.style.borderBottom = "1px solid #F1F5F9";
     tr.style.color = "#1E293B";
     tr.innerHTML = `
-      <td style="padding: 12px 8px; font-weight: bold; color: #475569;">${bol.fecha}</td>
-      <td style="padding: 12px 8px; font-weight: bold;">${bol.comercio}</td>
-      <td style="padding: 12px 8px; color: #0284C7; font-weight: bold;">${bol.documento}</td>
-      <td style="padding: 12px 8px; font-weight: bold; color: #0F172A;">N° ${bol.numero}</td>
+      <td style="padding: 12px 8px; font-weight: bold; color: #475569;">${escHtml(bol.fecha)}</td>
+      <td style="padding: 12px 8px; font-weight: bold;">${escHtml(bol.comercio)}</td>
+      <td style="padding: 12px 8px; color: #0284C7; font-weight: bold;">${escHtml(bol.documento)}</td>
+      <td style="padding: 12px 8px; font-weight: bold; color: #0F172A;">N° ${escHtml(bol.numero)}</td>
       <td style="padding: 12px 8px; text-align: right; color: #64748B;">$${bol.neto.toLocaleString('es-CL')}</td>
       <td style="padding: 12px 8px; text-align: right; color: #64748B;">$${bol.iva.toLocaleString('es-CL')}</td>
       <td style="padding: 12px 8px; text-align: right; font-weight: bold; color: #16A34A; font-size: 16px;">$${bol.total.toLocaleString('es-CL')}</td>
@@ -4460,7 +4495,7 @@ function showProductSalesReport() {
     total: sumTotal
   };
 
-  currentReportDateGlobal = `${selectedDay || 'TODO'}-${selectedMonth || 'TODO'}-${selectedYear || '2026'}`;
+  currentReportDateGlobal = `${selectedDay || 'TODO'}-${selectedMonth || 'TODO'}-${selectedYear || String(new Date().getFullYear())}`;
 
   // 3. Renderizar la tabla del reporte
   const tbody = document.getElementById('prod-rep-table-body');
@@ -4473,8 +4508,8 @@ function showProductSalesReport() {
         const tr = document.createElement('tr');
         tr.style.borderBottom = "1px solid #E2E8F0";
         tr.innerHTML = `
-          <td style="padding: 10px 8px; font-weight: bold; color: #64748B;">${p.code}</td>
-          <td style="padding: 10px 8px; font-weight: bold; color: #1E293B;">${p.name}</td>
+          <td style="padding: 10px 8px; font-weight: bold; color: #64748B;">${escHtml(p.code)}</td>
+          <td style="padding: 10px 8px; font-weight: bold; color: #1E293B;">${escHtml(p.name)}</td>
           <td style="padding: 10px 8px; text-align: center; font-weight: bold; color: #FF6600; font-size: 16px;">${p.qty}</td>
           <td style="padding: 10px 8px; text-align: right; font-weight: 900; color: #1F2937;">$${p.total.toLocaleString('es-CL')}</td>
         `;
@@ -4700,14 +4735,70 @@ window.addEventListener('keydown', function(e) {
 }, true);
 
 // ============================================================================
-// v6.3: COLA OFFLINE DE VENTAS Y ANULACIONES, SEMÁFORO DE RED Y AUTO-ACTUALIZACIÓN
+// v6.4: COLAS OFFLINE (VENTAS, ANULACIONES, CAJA), SEMÁFORO DE RED Y AUTO-UPDATE
 // ============================================================================
-const POS_CLIENT_VERSION = '6.3';
+const POS_CLIENT_VERSION = '6.4';
 const PENDING_SALES_KEY = 'rm_pending_cloud_sales';
 const PENDING_ANULACIONES_KEY = 'rm_pending_cloud_anulaciones';
+const PENDING_CAJA_KEY = 'rm_pending_cloud_caja';
 let isFlushingPendingSales = false;
 let isFlushingPendingAnulaciones = false;
+let isFlushingPendingCaja = false;
 let pendingPosUpdateVersion = null;
+
+function getPendingCajaQueue() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PENDING_CAJA_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function savePendingCajaQueue(queue) {
+  try {
+    localStorage.setItem(PENDING_CAJA_KEY, JSON.stringify(queue));
+  } catch (e) {}
+}
+
+function enqueuePendingCaja(payload) {
+  if (!payload) return;
+  const key = (payload.type || '') + '|' + (payload.monto || 0) + '|' + (payload.motivo || '') + '|' + (payload.creado_en || '');
+  const queue = getPendingCajaQueue();
+  if (!queue.some(item => item && item.dedupKey === key)) {
+    queue.push({ ...payload, dedupKey: key, queuedAt: Date.now() });
+    savePendingCajaQueue(queue);
+  }
+  updateNetStatusBadge();
+}
+
+async function flushPendingCloudCaja() {
+  if (isFlushingPendingCaja || !navigator.onLine || typeof supabaseClient === 'undefined') {
+    updateNetStatusBadge();
+    return;
+  }
+  const queue = getPendingCajaQueue();
+  if (queue.length === 0) {
+    updateNetStatusBadge();
+    return;
+  }
+  isFlushingPendingCaja = true;
+  try {
+    const remaining = [];
+    for (const item of queue) {
+      try {
+        const ok = await syncCloudCaja(item, true);
+        if (!ok) remaining.push(item);
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    savePendingCajaQueue(remaining);
+  } finally {
+    isFlushingPendingCaja = false;
+    updateNetStatusBadge();
+  }
+}
 
 function getPendingSalesQueue() {
   try {
@@ -4773,12 +4864,13 @@ function updateNetStatusBadge() {
       } else {
         flushPendingCloudSales();
         flushPendingCloudAnulaciones();
+        flushPendingCloudCaja();
       }
     };
     document.body.appendChild(el);
   }
   if (!el) return;
-  const pendingCount = getPendingSalesQueue().length + getPendingAnulacionesQueue().length;
+  const pendingCount = getPendingSalesQueue().length + getPendingAnulacionesQueue().length + getPendingCajaQueue().length;
   if (pendingPosUpdateVersion) {
     el.style.background = '#1D4ED8';
     el.style.color = '#FFFFFF';
@@ -4899,15 +4991,16 @@ async function checkPosWebUpdate() {
   } catch (e) {}
 }
 
-window.addEventListener('online', () => { updateNetStatusBadge(); flushPendingCloudSales(); flushPendingCloudAnulaciones(); });
+window.addEventListener('online', () => { updateNetStatusBadge(); flushPendingCloudSales(); flushPendingCloudAnulaciones(); flushPendingCloudCaja(); });
 window.addEventListener('offline', () => { updateNetStatusBadge(); });
 window.addEventListener('DOMContentLoaded', () => {
   updateNetStatusBadge();
   setTimeout(flushPendingCloudSales, 4000);
   setTimeout(flushPendingCloudAnulaciones, 5000);
+  setTimeout(flushPendingCloudCaja, 6000);
   setTimeout(checkPosWebUpdate, 15000);
 });
-setInterval(() => { flushPendingCloudSales(); flushPendingCloudAnulaciones(); }, 30000);
+setInterval(() => { flushPendingCloudSales(); flushPendingCloudAnulaciones(); flushPendingCloudCaja(); }, 30000);
 setInterval(checkPosWebUpdate, 180000);
 
 
