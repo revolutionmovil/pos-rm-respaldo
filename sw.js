@@ -1,10 +1,10 @@
-// Service Worker v6.3 para RevolutionPOS (Protección Anti-Caídas del Hosting)
-const CACHE_NAME = 'revolution-pos-v6.3';
+// Service Worker v6.4 para RevolutionPOS (Protección Anti-Caídas del Hosting)
+const CACHE_NAME = 'revolution-pos-v6.4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './index.css?v=6.3',
-  './app.js?v=6.3',
+  './index.css?v=6.4',
+  './app.js?v=6.4',
   './supabase.js',
   './manifest.json',
   './logo_oficial.jpg'
